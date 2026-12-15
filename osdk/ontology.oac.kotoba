@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-2823
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.metallurgymachineryplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-2823")
+  (:iri-base "https://itonami.cloud/ns/metallurgy-machinery-plant-operations#")
+
+  (class :metallurgy-machinery-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/productType :metallurgy-machinery-plant-operations/loadTestResult :metallurgy-machinery-plant-operations/quantity :metallurgy-machinery-plant-operations/defectRate :metallurgy-machinery-plant-operations/batchOpenedAt :metallurgy-machinery-plant-operations/isQualityApproved])
+    (:invariant "A ProductionBatch must transition through opened → in-production → quality-checked → shipped or rejected; no batch may skip the quality-chec")
+    (:meaning "governs"))
+
+  (class :metallurgy-machinery-plant-operations/PlantEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/equipmentName :metallurgy-machinery-plant-operations/equipmentCategory :metallurgy-machinery-plant-operations/lastMaintenanceAt :metallurgy-machinery-plant-operations/nextScheduledMaintenanceAt :metallurgy-machinery-plant-operations/isOperational])
+    (:invariant "PlantEquipment.isOperational must be false if nextScheduledMaintenanceAt is in the past and no MaintenanceEvent has been recorded since that")
+    (:meaning "enforces"))
+
+  (class :metallurgy-machinery-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/concernDescription :metallurgy-machinery-plant-operations/severityLevel :metallurgy-machinery-plant-operations/flaggedAt :metallurgy-machinery-plant-operations/isResolved :metallurgy-machinery-plant-operations/resolvedAt])
+    (:invariant "A ProductionBatch with an unresolved SafetyConcern of severity 'critical' or 'high' must not be linked to a ShipmentOrder with isDelivered=t")
+    (:meaning "gates"))
+
+  (class :metallurgy-machinery-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/destinationAddress :metallurgy-machinery-plant-operations/estimatedDeliveryAt :metallurgy-machinery-plant-operations/shippedAt :metallurgy-machinery-plant-operations/isDelivered :metallurgy-machinery-plant-operations/totalWeightKg])
+    (:invariant "Once an AuditLedgerEntry.isImmutable is true, no subsequent action may modify its properties; only new entries may be appended.")
+    (:meaning "protects"))
+
+  (class :metallurgy-machinery-plant-operations/MaintenanceEvent
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/eventDescription :metallurgy-machinery-plant-operations/performedAt :metallurgy-machinery-plant-operations/durationMinutes :metallurgy-machinery-plant-operations/isPreventive])
+    (:invariant "A ShipmentOrder may only be dispatched (shippedAt set) after all linked ProductionBatches have isQualityApproved=true.")
+    (:meaning "orchestrates"))
+
+  (class :metallurgy-machinery-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:metallurgy-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :metallurgy-machinery-plant-operations/entityId)
+    (:required [:metallurgy-machinery-plant-operations/entityId :metallurgy-machinery-plant-operations/actionDescription :metallurgy-machinery-plant-operations/recordedAt :metallurgy-machinery-plant-operations/governorDecision :metallurgy-machinery-plant-operations/isImmutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only audit record capturing a governance decision or operational event in the plant."))
+
+  (relation :metallurgy-machinery-plant-operations/batchContainsEquipment
+    (:from :metallurgy-machinery-plant-operations/ProductionBatch)
+    (:to :metallurgy-machinery-plant-operations/PlantEquipment)
+    (:foreign-key :metallurgy-machinery-plant-operations/entityId))
+
+  (relation :metallurgy-machinery-plant-operations/equipmentHasMaintenance
+    (:from :metallurgy-machinery-plant-operations/PlantEquipment)
+    (:to :metallurgy-machinery-plant-operations/MaintenanceEvent)
+    (:foreign-key :metallurgy-machinery-plant-operations/entityId))
+
+  (relation :metallurgy-machinery-plant-operations/batchHasSafetyConcern
+    (:from :metallurgy-machinery-plant-operations/ProductionBatch)
+    (:to :metallurgy-machinery-plant-operations/SafetyConcern)
+    (:foreign-key :metallurgy-machinery-plant-operations/entityId))
+
+  (relation :metallurgy-machinery-plant-operations/batchShippedViaOrder
+    (:from :metallurgy-machinery-plant-operations/ProductionBatch)
+    (:to :metallurgy-machinery-plant-operations/ShipmentOrder)
+    (:foreign-key :metallurgy-machinery-plant-operations/entityId))
+
+  (relation :metallurgy-machinery-plant-operations/auditLedgerCoversBatch
+    (:from :metallurgy-machinery-plant-operations/AuditLedgerEntry)
+    (:to :metallurgy-machinery-plant-operations/ProductionBatch)
+    (:foreign-key :metallurgy-machinery-plant-operations/entityId))
+
+  (action :metallurgy-machinery-plant-operations/open-production-batch
+    (:target :metallurgy-machinery-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Opens a new production batch for a specified product type and quantity."))
+
+  (action :metallurgy-machinery-plant-operations/schedule-equipment-maintenance
+    (:target :metallurgy-machinery-plant-operations/PlantEquipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Sets or updates the next scheduled maintenance timestamp for a piece of plant equipment."))
+
+  (action :metallurgy-machinery-plant-operations/flag-safety-concern
+    (:target :metallurgy-machinery-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new safety concern record with a specified severity level."))
+
+  (action :metallurgy-machinery-plant-operations/dispatch-shipment-order
+    (:target :metallurgy-machinery-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a shipment order as dispatched and records the shippedAt timestamp."))
+
+  (action :metallurgy-machinery-plant-operations/record-maintenance-event
+    (:target :metallurgy-machinery-plant-operations/MaintenanceEvent)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Logs a completed maintenance event against plant equipment."))
+
+  (action :metallurgy-machinery-plant-operations/append-audit-ledger-entry
+    (:target :metallurgy-machinery-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new immutable entry to the append-only audit ledger."))
+
+)
